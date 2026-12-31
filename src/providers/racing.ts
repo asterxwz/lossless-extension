@@ -9,41 +9,63 @@ interface Source {
 export class RacingProvider implements QobuzProvider {
   constructor(private readonly sources: Source[]) {}
 
-  async search(query: string, quality: Quality, atmos: string): Promise<QobuzTrack[]> {
+  async search(
+    query: string,
+    quality: Quality,
+    atmos: string,
+  ): Promise<QobuzTrack[]> {
     return new Promise((resolve, reject) => {
       let pending = this.sources.length;
       let lastError: unknown;
 
-      for (const source of this.sources) {
-        source.provider.search(query, quality, atmos).then(tracks => {
-          if (tracks.length > 0) {
-            resolve(tracks.map(track => ({
-              ...track,
-              upstreamId: `${source.name}:${track.upstreamId}`,
-            })));
-            return;
-          }
+      if (pending === 0) {
+        resolve([]);
+        return;
+      }
 
-          pending -= 1;
-          if (pending === 0) resolve([]);
-        }).catch(error => {
-          lastError = error;
-          pending -= 1;
-          if (pending === 0) reject(lastError);
-        });
+      for (const source of this.sources) {
+        source.provider.search(query, quality, atmos)
+          .then(tracks => {
+            if (tracks.length > 0) {
+              resolve(
+                tracks.map(track => ({
+                  ...track,
+                  upstreamId: `${source.name}:${track.upstreamId}`,
+                }))
+              );
+              return;
+            }
+
+            pending -= 1;
+            if (pending === 0) resolve([]);
+          })
+          .catch(error => {
+            lastError = error;
+            pending -= 1;
+            if (pending === 0) reject(lastError);
+          });
       }
     });
   }
 
-  async getStream(trackId: string, quality: Quality, atmos: string): Promise<QobuzStream | null> {
+  async getStream(
+    trackId: string,
+    quality: Quality,
+    atmos: string,
+  ): Promise<QobuzStream | null> {
     const separator = trackId.indexOf(':');
     if (separator <= 0) return null;
 
     const sourceName = trackId.slice(0, separator);
     const upstreamId = trackId.slice(separator + 1);
-    const source = this.sources.find(candidate => candidate.name === sourceName);
 
-    return source ? source.provider.getStream(upstreamId, quality, atmos) : null;
+    const source = this.sources.find(
+      candidate => candidate.name === sourceName
+    );
+
+    return source
+      ? source.provider.getStream(upstreamId, quality, atmos)
+      : null;
   }
 }
 
@@ -65,7 +87,9 @@ export function createRacingProvider(
   if (monochrome) sources.unshift({ name: 'monochrome', provider: monochrome });
   if (eljohnzc) sources.unshift({ name: 'eljohnzc', provider: eljohnzc });
   if (instable) sources.unshift({ name: 'instable', provider: instable });
-  if (internetarchive) sources.push({ name: 'internetarchive', provider: internetarchive });
+  if (internetarchive) {
+    sources.push({ name: 'internetarchive', provider: internetarchive });
+  }
 
   return new RacingProvider(sources);
 }
