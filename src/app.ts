@@ -184,7 +184,7 @@ export function createApp(env: Env): App {
         throw notFound("track not found");
       }
 
-      if (!/^qobuz_[A-Za-z0-9_-]{10,120}$/.test(id)) {
+      if (!/^qobuz_[A-Za-z0-9_-]{10,2048}$/.test(id)) {
         throw notFound("track not found");
       }
 
